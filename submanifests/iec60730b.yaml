@@ -1,0 +1,12 @@
+# Copyright (c) 2026 Aerlync Labs Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+manifest:
+  remotes:
+    - name: sayoojkkarun
+      url-base: https://github.com/sayoojkkarun
+  projects:
+    - name: mcux-safety-iec60730b
+      remote: sayoojkkarun
+      revision: 8861f6da6c695c0c71cee7e9986afc0cb4a62d55
+      path: modules/safety/iec60730b
