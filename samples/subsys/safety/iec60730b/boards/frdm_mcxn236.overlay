@@ -1,0 +1,13 @@
+/*
+ * Copyright (c) 2026 Aerlync Labs Inc.
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/ {
+	aliases {
+		iec60730b-counter = &ctimer0;
+		iec60730b-dio-in = &user_button_2;
+		iec60730b-dio-out = &blue_led;
+	};
+};

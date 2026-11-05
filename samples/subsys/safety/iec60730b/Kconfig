@@ -1,0 +1,37 @@
+# Copyright (c) 2026 Aerlync Labs Inc.
+# SPDX-License-Identifier: Apache-2.0
+
+menu "IEC60730B safety_test demo"
+
+choice APP_SAFE_STATE_ACTION
+	prompt "Action after a critical test fails"
+	default APP_SAFE_STATE_ACTION_CONTINUE
+
+config APP_SAFE_STATE_ACTION_CONTINUE
+	bool "Continue"
+	help
+	  Log the failure and keep running. The subsystem turns this into a
+	  halt when CONFIG_SAFETY_TEST_STRICT_CRITICAL is set.
+
+config APP_SAFE_STATE_ACTION_RESET
+	bool "Reboot"
+	select REBOOT
+
+config APP_SAFE_STATE_ACTION_HALT
+	bool "Halt"
+
+endchoice
+
+config APP_SAFETY_MAX_RESETS
+	int "Safe state reboots in a row before halting"
+	default 3
+	range 1 255
+
+config APP_RUNTIME_PERIOD_MS
+	int "Runtime sweep period in milliseconds"
+	default 2000
+	range 100 60000
+
+endmenu
+
+source "Kconfig.zephyr"

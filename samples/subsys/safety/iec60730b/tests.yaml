@@ -1,0 +1,15 @@
+sample:
+  name: Safety test with the IEC60730B library
+  description: NXP IEC60730B HAL_ZEPHYR self tests run through the safety_test subsystem
+common:
+  tags:
+    - safety_test
+  modules:
+    - safety_iec60730b
+  platform_allow:
+    - frdm_mcxn236
+  integration_platforms:
+    - frdm_mcxn236
+tests:
+  sample.subsys.safety.iec60730b:
+    build_only: true
