@@ -87,7 +87,7 @@ What you should see
 .. code-block:: none
 
    safety_test IEC60730B demo (HAL_ZEPHYR)
-   reset cause: watchdog
+   reset cause: reset pin (then the watchdog test's reset)
    boot results:
      name               category  level         result     err         time
      iec60730b_cpu      CPU       EARLY         PASS         0         0 us
@@ -100,7 +100,11 @@ Every power on boots twice
    After any reset that is not a watchdog reset, the watchdog test arms the
    WWDT and waits for it to reset the chip. The second boot checks how long
    that took against CTIMER0. You see the banner once, after the second
-   boot, with the reset cause reading ``watchdog``.
+   boot. The first boot keeps its reset cause in ``__noinit`` RAM, so the
+   reset cause line names the reset that started the double boot, such as
+   ``reset pin`` for the reset button, and marks the watchdog test's own
+   reset after it. A line reading only ``watchdog`` is a watchdog reset the
+   test did not cause.
 
 One test is not run at boot
    ``iec60730b_stack`` is a runtime only test.

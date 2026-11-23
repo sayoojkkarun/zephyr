@@ -121,7 +121,8 @@ static void report_boot(void)
 	int ret;
 
 	printk("\nsafety_test IEC60730B demo (HAL_ZEPHYR)\n");
-	printk("reset cause: %s\n", reset_cause_name(app_reset_cause()));
+	printk("reset cause: %s%s\n", reset_cause_name(app_reset_cause()),
+	       app_reset_after_wdog_test() ? " (then the watchdog test's reset)" : "");
 	printk("boot results:\n");
 	printk("  %-18s %-9s %-13s %-8s %5s %12s\n", "name", "category", "level", "result", "err",
 	       "time");

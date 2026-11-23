@@ -20,21 +20,40 @@
 LOG_MODULE_REGISTER(app_safe_state, LOG_LEVEL_INF);
 
 #define STREAK_MAGIC 0x5EED5AFEU
+#define CAUSE_MAGIC  0xCA05E5EDU
 
 struct reset_streak {
 	uint32_t magic;
 	uint32_t count;
 };
 
+/*
+ * After any reset that is not a watchdog reset, the watchdog test resets the
+ * chip on purpose. This record carries the cause of the first reset across
+ * the second one.
+ */
+struct saved_cause {
+	uint32_t magic;
+	uint32_t cause;
+};
+
 /* Survives a reboot, so a fault that comes back on every boot ends in a halt. */
 static __noinit struct reset_streak streak;
 
+static __noinit struct saved_cause saved_cause;
+
 static atomic_t fault_flag;
 static uint32_t reset_cause;
+static bool after_wdog_test;
 
 uint32_t app_reset_cause(void)
 {
 	return reset_cause;
+}
+
+bool app_reset_after_wdog_test(void)
+{
+	return after_wdog_test;
 }
 
 bool app_fault_latched(void)
@@ -50,14 +69,42 @@ void app_reset_streak_clear(void)
 /* The watchdog test clears the reset cause, so read it first. */
 static int capture_reset_cause(void)
 {
-	if (hwinfo_get_reset_cause(&reset_cause) != 0) {
-		reset_cause = 0U;
+	uint32_t cause;
+
+	if (hwinfo_get_reset_cause(&cause) != 0) {
+		cause = 0U;
+	}
+
+	reset_cause = cause;
+
+	/* The watchdog test uses the same check to tell its second boot from its first. */
+	if (((cause & RESET_WATCHDOG) != 0U) && (saved_cause.magic == CAUSE_MAGIC)) {
+		reset_cause = saved_cause.cause;
+		after_wdog_test = true;
+	}
+
+	saved_cause.magic = 0U;
+
+	/* Any other reset makes the watchdog test reset the chip later in this boot. */
+	if (IS_ENABLED(CONFIG_IEC60730B_TEST_WDOG) && ((cause & RESET_WATCHDOG) == 0U)) {
+		saved_cause.cause = cause;
+		saved_cause.magic = CAUSE_MAGIC;
 	}
 
 	return 0;
 }
 
 SYS_INIT(capture_reset_cause, PRE_KERNEL_2, 0);
+
+/* Still running at APPLICATION, so the watchdog test did not reset the chip in this boot. */
+static int drop_saved_cause(void)
+{
+	saved_cause.magic = 0U;
+
+	return 0;
+}
+
+SYS_INIT(drop_saved_cause, APPLICATION, 0);
 
 static void on_failure(const struct safety_test_context *ctx,
 		       const struct safety_test_result_record *rec)
