@@ -22,13 +22,30 @@ CRC_OPTION = "CONFIG_IEC60730B_SAFETY_TEST_FLASH_CRC"
 SEED_OPTION = "CONFIG_IEC60730B_TEST_FLASH_CRC32_SEED"
 DEFAULT_SEED = 0xFFFFFFFF
 
+# Safe state action after a critical failure. The subsystem refuses CONTINUE
+# for a critical test unless CONFIG_SAFETY_TEST_STRICT_CRITICAL is off.
+ACTIONS = {
+    "continue": {
+        "CONFIG_SAFETY_TEST_STRICT_CRITICAL": "n",
+        "CONFIG_APP_SAFE_STATE_ACTION_CONTINUE": "y",
+    },
+    "reboot": {
+        "CONFIG_SAFETY_TEST_STRICT_CRITICAL": "y",
+        "CONFIG_APP_SAFE_STATE_ACTION_RESET": "y",
+    },
+    "halt": {
+        "CONFIG_SAFETY_TEST_STRICT_CRITICAL": "y",
+        "CONFIG_APP_SAFE_STATE_ACTION_HALT": "y",
+    },
+}
+
 EXAMPLES = """\
 examples:
-  %(prog)s                     build only
-  %(prog)s --flash             build and flash
-  %(prog)s --strict            build only, reboot on a critical failure
-  %(prog)s --strict --flash    build and flash, reboot on a critical failure
-  %(prog)s -d build-strict     build only, in another build directory
+  %(prog)s                          build only, continue on a critical failure
+  %(prog)s --flash                  build and flash
+  %(prog)s --action reboot          reboot on a critical failure
+  %(prog)s --action halt --flash    halt on a critical failure, build and flash
+  %(prog)s -d build-halt            build only, in another build directory
 """
 
 
@@ -39,14 +56,13 @@ def run(cmd):
         sys.exit(f"command failed: {' '.join(cmd)}")
 
 
-def build(build_dir, crc, strict, pristine):
+def build(build_dir, crc, action, pristine):
     """One build pass with the given expected CRC."""
     cmd = ["west", "build", "-b", BOARD, "-d", str(build_dir), str(SAMPLE_DIR)]
     if pristine:
         cmd += ["-p", "always"]
     cmd += ["--", f"-D{CRC_OPTION}=0x{crc:08x}"]
-    if strict:
-        cmd.append("-DEXTRA_CONF_FILE=strict.conf")
+    cmd += [f"-D{name}={value}" for name, value in ACTIONS[action].items()]
     run(cmd)
 
 
@@ -69,9 +85,17 @@ def main():
     )
     parser.add_argument("--flash", action="store_true", help="flash the board after building")
     parser.add_argument(
+        "--action",
+        choices=ACTIONS,
+        default="continue",
+        help="what the board does after a critical test fails (default: continue)",
+    )
+    parser.add_argument(
         "--strict",
-        action="store_true",
-        help="add strict.conf, so a critical failure reboots the board",
+        dest="action",
+        action="store_const",
+        const="reboot",
+        help="same as --action reboot",
     )
     parser.add_argument(
         "-d",
@@ -85,13 +109,13 @@ def main():
     elf = args.build_dir / "zephyr" / "zephyr.elf"
 
     # Set the CRC to 0 explicitly so a value cached by an earlier run cannot leak in.
-    build(args.build_dir, 0, args.strict, pristine=True)
+    build(args.build_dir, 0, args.action, pristine=True)
 
     seed = configured_seed(args.build_dir)
     crc, _, _ = text_crc(elf, seed)
     print(f"text region CRC 0x{crc:08x}", flush=True)
 
-    build(args.build_dir, crc, args.strict, pristine=False)
+    build(args.build_dir, crc, args.action, pristine=False)
 
     check, _, _ = text_crc(elf, seed)
     if check != crc:

@@ -54,9 +54,16 @@ anywhere inside the west workspace:
    samples/subsys/safety/iec60730b/scripts/two_pass_build.py            # build only
    samples/subsys/safety/iec60730b/scripts/two_pass_build.py --flash    # build and flash
 
-Add ``--strict`` for the production like build, which reboots on a critical
-failure instead of carrying on. ``-d`` picks the build directory, ``build``
-by default, and ``--help`` lists everything.
+``--action`` picks what the board does after a critical test fails:
+
+* ``continue`` (default): log the failure and keep running.
+* ``reboot``: reboot, and halt after three reboots in a row. ``--strict`` is
+  the same.
+* ``halt``: stop at once.
+
+``reboot`` and ``halt`` also set :kconfig:option:`CONFIG_SAFETY_TEST_STRICT_CRITICAL`,
+so a critical failure can never be waved through. ``-d`` picks the build
+directory, ``build`` by default, and ``--help`` lists everything.
 
 The script builds once with the expected CRC set to 0, runs
 ``scripts/compute_text_crc.py`` on the result, builds again with that value
